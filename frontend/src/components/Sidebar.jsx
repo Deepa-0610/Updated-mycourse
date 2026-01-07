@@ -1,0 +1,176 @@
+import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import { ChevronRight } from "lucide-react";
+import API_BASE_URL from "../lib/api";
+
+const Sidebar = ({
+  sidebarOpen,
+  setSidebarOpen,
+  sidebarCollapsed,
+  setSidebarCollapsed,
+  activePage = "dashboard",
+}) => {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const [navigationItems, setNavigationItems] = useState([]);
+
+  const handleLogout = () => {
+    logout();
+    navigate("/login");
+  };
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchNavigationItems = async () => {
+      try {
+        const token = localStorage.getItem("token");
+        if (!token) return;
+
+        console.log("API_BASE_URL:", API_BASE_URL);
+        console.log("Fetching navigation from:", `${API_BASE_URL}/api/sidebar/navigation`);
+
+        const response = await fetch(`${API_BASE_URL}/api/sidebar/navigation`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+        });
+
+        if (!response.ok) {
+          console.error("Failed to fetch sidebar navigation, status:", response.status, response.statusText);
+          return;
+        }
+
+        const data = await response.json();
+        if (isMounted) setNavigationItems(data);
+      } catch (error) {
+        console.error("Error fetching sidebar data:", error);
+      }
+    };
+
+    fetchNavigationItems();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const getInitials =(name ="") => {
+    const words = name.trim().split(/\s+/);
+
+    if(words.length === 0 || !words[0]) {
+      return "us";
+    }
+    if(words.length === 1) {
+      return words[0].slice(0,2).toLowerCase() || "us";
+    }
+    return (words[0][0]?.toLowerCase() || "u") + (words[words.length - 1][0]?.toLowerCase() || "s");
+  }
+
+  return (
+    <>
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 bg-black bg-opacity-50 z-40 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
+      <div
+        className={`
+        fixed lg:fixed top-16 left-0 z-50 bg-white border-r border-gray-200
+        transform transition-all duration-300 ease-in-out lg:translate-x-0
+        ${sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}
+        ${sidebarCollapsed ? "lg:w-20" : "lg:w-80"}
+        w-80 h-[calc(100vh-4rem)]
+      `}
+      >
+        <button
+          className="hidden lg:block absolute -right-5 top-10 w-10 h-10 bg-white border border-gray-200 rounded-full flex items-center justify-center hover:bg-gray-50 z-10"
+          onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+        >
+          <ChevronRight
+            className={`w-5 h-5 text-gray-600 transition-transform duration-300 ${
+              sidebarCollapsed ? "rotate-180" : ""
+            }`}
+          />
+        </button>
+
+        <nav className="mt-8 px-4">
+          <div className="space-y-2">
+            {navigationItems.map((item) => {
+              const isActive = activePage === item.id;
+
+              return (
+                <div
+                  key={item.id}
+                  onClick={() => navigate(item.path)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => e.key === "Enter" && navigate(item.path)}
+                  className={`cursor-pointer flex items-center px-3 py-3 rounded-xl group relative
+                    ${sidebarCollapsed ? "justify-center" : ""}
+                    ${
+                      isActive
+                        ? "bg-teal-50 text-teal-600"
+                        : "text-gray-600 hover:bg-gray-50"
+                    }
+                  `}
+                >
+                  <img
+                    src={item.icon}
+                    alt={item.label}
+                    className="w-5 h-5 flex-shrink-0"
+                  />
+                  {!sidebarCollapsed && (
+                    <span className={`ml-3 ${isActive ? "font-medium" : ""}`}>
+                      {item.label}
+                    </span>
+                  )}
+                  {sidebarCollapsed && (
+                    <div className="absolute left-full ml-2 px-2 py-1 bg-gray-900 text-white text-sm rounded-md opacity-0 group-hover:opacity-100 pointer-events-none">
+                      {item.label}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </nav>
+
+        {!sidebarCollapsed ? (
+          <div className="absolute bottom-4 left-4 right-4">
+            <div className="bg-gradient-to-r from-purple-50 to-blue-50 rounded-xl p-4 border border-purple-100">
+              <div className="flex items-center">
+                <div className="w-8 h-8 rounded-full bg-blue-500 flex items-center justify-center text-white text-sm font-bold">
+                  {getInitials(user?.name).toUpperCase()}
+                </div>
+                <div className="ml-3 flex-1">
+                  <div className="text-sm font-medium text-gray-900">
+                    {user?.name || "User"}
+                  </div>
+                  <div className="text-xs text-gray-500">{user?.email || "user@example.com"}</div>
+                </div>
+                <button
+                  onClick={handleLogout}
+                  className="text-xs font-semibold text-orange-600 bg-orange-50 px-3 py-1 rounded-full"
+                >
+                  Log out
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="absolute bottom-4 left-4 right-4 flex justify-center">
+            <div className="w-10 h-10 rounded-full bg-blue-500 border-2 border-purple-200 flex items-center justify-center text-white text-sm font-bold">
+              {getInitials(user?.name).toUpperCase()}
+            </div>
+          </div>
+        )}
+      </div>
+    </>
+  );
+};
+
+export default Sidebar;
